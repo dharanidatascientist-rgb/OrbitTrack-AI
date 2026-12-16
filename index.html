@@ -1,0 +1,1408 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>OrbitTrack AI - Satellite Tracker 3D</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    background: #000;
+    color: #e2e8f0;
+    font-family: Arial, sans-serif;
+    overflow: hidden;
+}
+
+header {
+    height: 60px;
+    background: #0d1726;
+    border-bottom: 1px solid #29465b;
+    display: flex;
+    align-items: center;
+    padding: 10px 15px;
+    gap: 8px;
+}
+
+header strong {
+    color: #7dd3fc;
+    font-size: 20px;
+    margin-right: auto;
+}
+
+button, input {
+    background: #0b1928;
+    color: #8ddaff;
+    border: 1px solid #36576d;
+    border-radius: 8px;
+    padding: 12px;
+}
+
+button {
+    cursor: pointer;
+}
+
+button:hover {
+    background: #20415b;
+}
+
+#scene {
+    position: absolute;
+    inset: 60px 0 35px;
+}
+
+canvas {
+    display: block;
+}
+
+.panel {
+    position: absolute;
+    background: #0d1929ed;
+    border: 1px solid #36576d;
+    border-radius: 10px;
+    padding: 15px;
+    box-shadow: inset 0 0 8px #20364a;
+}
+
+#searchbox {
+    top: 74px;
+    left: 12px;
+    width: 270px;
+}
+
+#search {
+    width: 100%;
+}
+
+#results {
+    max-height: 300px;
+    overflow-y: auto;
+}
+
+#results button {
+    display: block;
+    width: 100%;
+    text-align: left;
+    padding: 8px;
+}
+
+#tools {
+    top: 74px;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 5px;
+}
+
+#options {
+    top: 74px;
+    right: 12px;
+}
+
+#stats {
+    bottom: 48px;
+    left: 12px;
+    min-width: 220px;
+    line-height: 1.8;
+}
+
+#details {
+    right: 12px;
+    top: 140px;
+    width: 320px;
+    max-height: calc(100vh - 200px);
+    overflow-y: auto;
+    line-height: 1.6;
+}
+
+#details h2 {
+    color: #8ddaff;
+}
+
+#details svg {
+    width: 100%;
+    background: #050c17;
+    border-radius: 8px;
+}
+
+footer {
+    position: absolute;
+    bottom: 0;
+    width: 100%;
+    height: 35px;
+    background: #0d1726;
+    border-top: 1px solid #29465b;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    color: #8ddaff;
+}
+
+small {
+    color: #8ba9bf;
+}
+
+.status {
+    color: #22d3ee;
+    font-size: 12px;
+}
+
+</style>
+
+<script type="importmap">
+{
+    "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+    }
+}
+</script>
+
+<script src="https://cdn.jsdelivr.net/npm/satellite.js@5.0.0/dist/satellite.min.js"></script>
+
+</head>
+
+<body>
+
+<header>
+
+    <strong>🌐 OrbitTrack AI — Satellite Tracker 3D</strong>
+
+    <button onclick="choose('25544')">ISS</button>
+
+    <button onclick="choose('57462')">Starlink</button>
+
+    <button onclick="choose('20580')">Hubble</button>
+
+    <button onclick="clearSat()">All Satellites</button>
+
+    <button onclick="window.open('http://localhost:8501', '_blank')">
+        Mission Control
+    </button>
+
+</header>
+
+<div id="scene"></div>
+
+<div class="panel" id="searchbox">
+
+    <input
+        id="search"
+        placeholder="Search satellite or NORAD ID"
+        autocomplete="off"
+    >
+
+    <div id="results"></div>
+
+</div>
+
+<div class="panel" id="tools">
+
+    <button onclick="resetView()">🌐 Global</button>
+
+    <button onclick="focusSat()">🛰 Satellite</button>
+
+    <button onclick="zoom(0.8)">+</button>
+
+    <button onclick="zoom(1.25)">−</button>
+
+</div>
+
+<div class="panel" id="options">
+
+    <label>
+        <input type="checkbox" id="hide">
+        Hide other satellites
+    </label>
+
+</div>
+
+<div class="panel" id="stats">
+
+    Loading satellite catalogue...
+
+</div>
+
+<div class="panel" id="details" hidden>
+
+    <button style="float:right" onclick="clearSat()">
+        ×
+    </button>
+
+    <svg viewBox="0 0 300 180">
+
+        <g transform="translate(150 90) rotate(20)">
+
+            <rect x="-140" y="-25"
+                width="110" height="50"
+                fill="#173d65"
+                stroke="#8bb4d2"/>
+
+            <rect x="30" y="-25"
+                width="110" height="50"
+                fill="#173d65"
+                stroke="#8bb4d2"/>
+
+            <rect x="-30" y="-35"
+                width="60" height="70"
+                fill="#aab9c8"
+                stroke="white"/>
+
+            <rect x="-20" y="-25"
+                width="40" height="50"
+                fill="#64748b"/>
+
+            <line x1="-140" y1="0"
+                x2="-30" y2="0"
+                stroke="#8bb4d2"/>
+
+            <line x1="30" y1="0"
+                x2="140" y2="0"
+                stroke="#8bb4d2"/>
+
+        </g>
+
+    </svg>
+
+    <small>Generic spacecraft illustration</small>
+
+    <h2 id="satname"></h2>
+
+    <div class="status">
+        ORBITAL TRACKING
+    </div>
+
+    <hr>
+
+    <div id="meta"></div>
+
+    <p>
+        Satellite position is estimated using published
+        orbital elements and the SGP4 algorithm.
+    </p>
+
+    <button onclick="focusSat()">
+        Focus Satellite
+    </button>
+
+</div>
+
+<footer id="clock">
+    OrbitTrack AI — Initializing
+</footer>
+
+<script type="module">
+
+import * as THREE from 'three';
+
+import { OrbitControls }
+from 'three/addons/controls/OrbitControls.js';
+
+const $ = id => document.getElementById(id);
+
+const sat = window.satellite;
+
+const R = 6378.137;
+
+// ==========================================
+// 1. CREATE THREE.JS SCENE
+// ==========================================
+
+const scene = new THREE.Scene();
+
+scene.background = new THREE.Color(0x000000);
+
+const camera = new THREE.PerspectiveCamera(
+    45, 1, 0.01, 300
+);
+
+const renderer = new THREE.WebGLRenderer({
+    antialias: true
+});
+
+renderer.setPixelRatio(
+    Math.min(window.devicePixelRatio, 2)
+);
+
+$('scene').appendChild(renderer.domElement);
+
+camera.position.set(0, 0, 3.4);
+
+const controls = new OrbitControls(
+    camera,
+    renderer.domElement
+);
+
+controls.enableDamping = true;
+controls.dampingFactor = 0.05;
+controls.enableZoom = true;
+controls.enablePan = false;
+controls.minDistance = 1.15;
+controls.maxDistance = 30;
+
+function resize() {
+
+    const element = $('scene');
+
+    renderer.setSize(
+        element.clientWidth,
+        element.clientHeight
+    );
+
+    camera.aspect =
+        element.clientWidth / element.clientHeight;
+
+    camera.updateProjectionMatrix();
+
+}
+
+window.addEventListener('resize', resize);
+
+resize();
+
+// ==========================================
+// 2. REALISTIC EARTH
+// ==========================================
+
+const loader = new THREE.TextureLoader();
+
+const earthTexture = loader.load(
+
+    'https://threejs.org/examples/textures/planets/earth_atmos_2048.jpg',
+
+    texture => {
+        texture.colorSpace = THREE.SRGBColorSpace;
+    },
+
+    undefined,
+
+    () => {
+        $('clock').textContent =
+            'Earth texture could not be loaded';
+    }
+
+);
+
+const earth = new THREE.Mesh(
+
+    new THREE.SphereGeometry(1, 96, 64),
+
+    new THREE.MeshPhongMaterial({
+
+        map: earthTexture,
+        color: 0xffffff,
+        shininess: 8
+
+    })
+
+);
+
+scene.add(earth);
+
+// ==========================================
+// 3. EARTH ATMOSPHERE
+// ==========================================
+
+const atmosphere = new THREE.Mesh(
+
+    new THREE.SphereGeometry(1.025, 64, 64),
+
+    new THREE.ShaderMaterial({
+
+        uniforms: {},
+
+        vertexShader: `
+            varying vec3 vNormal;
+            varying vec3 vView;
+
+            void main() {
+                vec4 p = modelViewMatrix *
+                    vec4(position, 1.0);
+
+                vNormal = normalize(
+                    normalMatrix * normal
+                );
+
+                vView = normalize(-p.xyz);
+
+                gl_Position = projectionMatrix * p;
+            }
+        `,
+
+        fragmentShader: `
+            varying vec3 vNormal;
+            varying vec3 vView;
+
+            void main() {
+
+                float glow = pow(
+                    1.0 - abs(dot(
+                        normalize(vNormal),
+                        normalize(vView)
+                    )),
+                    4.0
+                );
+
+                gl_FragColor = vec4(
+                    0.15, 0.55, 1.0,
+                    glow * 0.45
+                );
+
+            }
+        `,
+
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending
+
+    })
+
+);
+
+scene.add(atmosphere);
+
+// ==========================================
+// 4. LIGHTING
+// ==========================================
+
+const ambientLight = new THREE.AmbientLight(
+    0xffffff, 0.35
+);
+
+scene.add(ambientLight);
+
+const sun = new THREE.DirectionalLight(
+    0xffffff, 2
+);
+
+sun.position.set(-4, 2, 3);
+
+scene.add(sun);
+
+// ==========================================
+// 5. SPACE STARS
+// ==========================================
+
+const starVertices = [];
+
+for (let i = 0; i < 3000; i++) {
+
+    const star = new THREE.Vector3()
+        .randomDirection()
+        .multiplyScalar(80);
+
+    starVertices.push(
+        star.x,
+        star.y,
+        star.z
+    );
+
+}
+
+const starGeometry = new THREE.BufferGeometry();
+
+starGeometry.setAttribute(
+
+    'position',
+
+    new THREE.Float32BufferAttribute(
+        starVertices, 3
+    )
+
+);
+
+const starMaterial = new THREE.PointsMaterial({
+
+    color: 0xffffff,
+    size: 0.055,
+    transparent: true,
+    opacity: 0.8
+
+});
+
+scene.add(
+
+    new THREE.Points(
+        starGeometry,
+        starMaterial
+    )
+
+);
+
+// ==========================================
+// 6. SATELLITE VARIABLES
+// ==========================================
+
+let records = [];
+
+let selected = null;
+
+let points = null;
+
+let orbit = null;
+
+const marker = new THREE.Mesh(
+
+    new THREE.SphereGeometry(
+        0.012, 16, 16
+    ),
+
+    new THREE.MeshBasicMaterial({
+        color: 0x39ff14
+    })
+
+);
+
+marker.visible = false;
+
+scene.add(marker);
+
+// ==========================================
+// 7. SGP4 POSITION CALCULATION
+// ==========================================
+
+function position(
+    rec,
+    date,
+    gmst = sat.gstime(date)
+) {
+
+    const result = sat.propagate(
+        rec, date
+    );
+if (
+    !result ||
+    !result.position ||
+    !result.velocity ||
+    !Number.isFinite(result.position.x) ||
+    !Number.isFinite(result.position.y) ||
+    !Number.isFinite(result.position.z)
+) {
+    return null;
+}
+
+    const ecf = sat.eciToEcf(
+        result.position,
+        gmst
+    );
+
+    return {
+
+        vector: new THREE.Vector3(
+
+            ecf.x / R,
+            ecf.z / R,
+            -ecf.y / R
+
+        ),
+
+        result
+
+    };
+
+}
+
+// ==========================================
+// 8. DRAW SATELLITE ORBIT
+// ==========================================
+
+function drawOrbit(date) {
+
+    if (orbit) {
+
+        scene.remove(orbit);
+
+        orbit.geometry.dispose();
+
+        orbit.material.dispose();
+
+        orbit = null;
+
+    }
+
+    if (!selected) return;
+
+    const vertices = [];
+
+    const period =
+        2 * Math.PI / selected.rec.no;
+
+    const gmst = sat.gstime(date);
+
+    for (let i = 0; i <= 240; i++) {
+
+        const future = new Date(
+
+            date.getTime() +
+            period * 60000 * i / 240
+
+        );
+
+        const p = position(
+            selected.rec,
+            future,
+            gmst
+        );
+
+        if (p) {
+
+            vertices.push(p.vector);
+
+        }
+
+    }
+
+    if (vertices.length > 1) {
+
+        orbit = new THREE.Line(
+
+            new THREE.BufferGeometry()
+                .setFromPoints(vertices),
+
+            new THREE.LineBasicMaterial({
+
+                color: 0x39ff14,
+                transparent: true,
+                opacity: 0.95
+
+            })
+
+        );
+
+        scene.add(orbit);
+
+    }
+
+}
+
+// ==========================================
+// 9. SELECT SATELLITE
+// ==========================================
+
+window.choose = function(id) {
+
+    const record = records.find(
+
+        item => item.id === String(id)
+
+    );
+
+    if (!record) {
+
+        $('stats').textContent =
+            'Satellite not available in catalogue';
+
+        return;
+
+    }
+
+    selected = record;
+
+    $('search').value = record.name;
+
+    $('results').replaceChildren();
+
+    $('details').hidden = false;
+
+    $('satname').textContent = record.name;
+
+    $('meta').replaceChildren();
+
+    const information = [
+
+        'NORAD ID: ' + record.id,
+
+        'Inclination: ' +
+        (record.rec.inclo * 180 / Math.PI)
+        .toFixed(2) + '°',
+
+        'Orbital Period: ' +
+        (2 * Math.PI / record.rec.no)
+        .toFixed(2) + ' minutes',
+
+        'Eccentricity: ' +
+        record.rec.ecco.toFixed(6),
+
+        'Tracking Method: SGP4'
+
+    ];
+
+    for (const item of information) {
+
+        const div = document.createElement('div');
+
+        div.textContent = item;
+
+        $('meta').appendChild(div);
+
+    }
+
+    drawOrbit(new Date());
+
+    update();
+
+    focusSat();
+
+};
+
+// ==========================================
+// 10. CLEAR SELECTION
+// ==========================================
+
+window.clearSat = function() {
+
+    selected = null;
+
+    marker.visible = false;
+
+    $('details').hidden = true;
+
+    $('search').value = '';
+
+    $('results').replaceChildren();
+
+    $('hide').checked = false;
+
+    drawOrbit(new Date());
+
+    resetView();
+
+    update();
+
+};
+
+// ==========================================
+// 11. CAMERA CONTROLS
+// ==========================================
+
+window.resetView = function() {
+
+    controls.target.set(0, 0, 0);
+
+    camera.position.set(0, 0, 3.4);
+
+    controls.update();
+
+};
+
+window.zoom = function(factor) {
+
+    const offset = camera.position.clone()
+        .sub(controls.target);
+
+    const distance = THREE.MathUtils.clamp(
+
+        offset.length() * factor,
+
+        controls.minDistance,
+
+        controls.maxDistance
+
+    );
+
+    camera.position.copy(
+
+        offset.normalize()
+        .multiplyScalar(distance)
+        .add(controls.target)
+
+    );
+
+    controls.update();
+
+};
+
+window.focusSat = function() {
+
+    if (selected && marker.visible) {
+
+        const distance = Math.max(
+
+            3.4,
+
+            marker.position.length() * 1.8
+
+        );
+
+        camera.position.copy(
+
+            marker.position.clone()
+                .normalize()
+                .multiplyScalar(distance)
+
+        );
+
+        controls.target.set(0, 0, 0);
+
+        controls.update();
+
+    }
+
+};
+
+// ==========================================
+// 12. LIVE SATELLITE TRACKING
+// ==========================================
+
+function update() {
+
+    const date = new Date();
+
+    const gmst = sat.gstime(date);
+
+    let count = 0;
+
+    if (points) {
+
+        const attribute =
+            points.geometry.attributes.position;
+
+        for (let i = 0; i < records.length; i++) {
+
+            const p = position(
+
+                records[i].rec,
+
+                date,
+
+                gmst
+
+            );
+
+            if (p) {
+
+                attribute.setXYZ(
+
+                    i,
+
+                    p.vector.x,
+
+                    p.vector.y,
+
+                    p.vector.z
+
+                );
+
+                count++;
+
+            } else {
+
+                attribute.setXYZ(i, 0, 0, 0);
+
+            }
+
+        }
+
+        attribute.needsUpdate = true;
+
+        points.visible = !(
+
+            $('hide').checked && selected
+
+        );
+
+    }
+
+    if (selected) {
+
+        const p = position(
+
+            selected.rec,
+
+            date,
+
+            gmst
+
+        );
+
+        if (p) {
+
+            marker.position.copy(p.vector);
+
+            marker.visible = true;
+
+            const geo = sat.eciToGeodetic(
+
+                p.result.position,
+
+                gmst
+
+            );
+
+            const velocity = p.result.velocity;
+
+            const speed = Math.hypot(
+
+                velocity.x,
+
+                velocity.y,
+
+                velocity.z
+
+            ) * 3600;
+
+            const age = (
+
+                date.getTime() -
+
+                (
+                    selected.rec.jdsatepoch -
+                    2440587.5
+                ) * 86400000
+
+            ) / 3600000;
+
+            $('stats').replaceChildren();
+
+            const information = [
+
+                selected.name + ' #' + selected.id,
+
+                'Speed: ' +
+                speed.toFixed(0) + ' km/h',
+
+                'Altitude: ' +
+                geo.height.toFixed(2) + ' km',
+
+                'Latitude: ' +
+                sat.degreesLat(geo.latitude)
+                .toFixed(2) + '°',
+
+                'Longitude: ' +
+                sat.degreesLong(geo.longitude)
+                .toFixed(2) + '°',
+
+                'Orbit data age: ' +
+                age.toFixed(1) + ' hours'
+
+            ];
+
+            information.forEach((item, index) => {
+
+                const div =
+                    document.createElement('div');
+
+                div.textContent = item;
+
+                if (index === 0) {
+
+                    div.style.color = '#7dd3fc';
+
+                    div.style.fontWeight = 'bold';
+
+                }
+
+                $('stats').appendChild(div);
+
+            });
+
+        } else {
+
+            marker.visible = false;
+
+            $('stats').textContent =
+                'Satellite position unavailable';
+
+        }
+
+    } else {
+
+        $('stats').replaceChildren();
+
+        const title = document.createElement('div');
+
+        title.textContent =
+            'Explore Satellites in 3D';
+
+        title.style.color = '#7dd3fc';
+
+        const total = document.createElement('div');
+
+        total.textContent =
+            count.toLocaleString() +
+            ' satellites shown';
+
+        $('stats').append(title, total);
+
+    }
+
+    $('clock').textContent =
+
+        'UTC: ' +
+
+        date.toISOString().replace('T', ' ')
+            .slice(0, 19) +
+
+        ' | SGP4 estimated positions';
+
+}
+
+// ==========================================
+// 13. SATELLITE SEARCH
+// ==========================================
+
+$('search').addEventListener('input', () => {
+
+    const query = $('search').value
+        .trim()
+        .toLowerCase();
+
+    $('results').replaceChildren();
+
+    if (!query) return;
+
+    const matches = records.filter(record =>
+
+        record.name.toLowerCase().includes(query) ||
+
+        record.id.includes(query)
+
+    ).slice(0, 12);
+
+    for (const record of matches) {
+
+        const button =
+            document.createElement('button');
+
+        button.textContent =
+
+            record.name + ' #' + record.id;
+
+        button.onclick = () => {
+
+            choose(record.id);
+
+        };
+
+        $('results').appendChild(button);
+
+    }
+
+});
+
+$('hide').addEventListener('change', update);
+
+// ==========================================
+// 14. CLICK SATELLITE DOT
+// ==========================================
+
+const raycaster = new THREE.Raycaster();
+
+raycaster.params.Points.threshold = 0.012;
+
+const mouse = new THREE.Vector2();
+
+let pointerStart = null;
+
+renderer.domElement.addEventListener(
+    'pointerdown',
+    event => {
+
+        pointerStart = {
+            x: event.clientX,
+            y: event.clientY
+        };
+
+    }
+);
+
+renderer.domElement.addEventListener(
+    'pointerup',
+    event => {
+
+        if (!pointerStart || !points) return;
+
+        const movement = Math.hypot(
+
+            event.clientX - pointerStart.x,
+
+            event.clientY - pointerStart.y
+
+        );
+
+        pointerStart = null;
+
+        if (movement > 5 || !points.visible) return;
+
+        const rect =
+            renderer.domElement.getBoundingClientRect();
+
+        mouse.x =
+
+            ((event.clientX - rect.left) /
+            rect.width) * 2 - 1;
+
+        mouse.y =
+
+            -((event.clientY - rect.top) /
+            rect.height) * 2 + 1;
+
+        raycaster.setFromCamera(mouse, camera);
+
+        const hits = raycaster.intersectObject(points);
+
+        const earthHits =
+            raycaster.intersectObject(earth);
+
+        const hit = hits.find(item =>
+
+            earthHits.length === 0 ||
+
+            item.distance < earthHits[0].distance
+
+        );
+
+        if (hit && records[hit.index]) {
+
+            choose(records[hit.index].id);
+
+        }
+
+    }
+);
+
+// ==========================================
+// 15. LOAD ACTUAL ORBITAL DATA
+// Requires server.py /api/satellites
+// ==========================================
+
+async function loadSatellites() {
+
+    try {
+
+        if (!sat) {
+
+            throw new Error(
+                'Satellite.js library unavailable'
+            );
+
+        }
+
+        const response = await fetch(
+            '/api/satellites'
+        );
+
+        if (!response.ok) {
+
+            throw new Error(
+                'Server error: ' + response.status
+            );
+
+        }
+
+        const data = await response.json();
+
+        if (!Array.isArray(data)) {
+
+            throw new Error(
+                data.error || 'Invalid catalogue'
+            );
+
+        }
+
+        const newRecords = [];
+
+        for (const item of data) {
+
+            if (!item.l1 || !item.l2) continue;
+
+            try {
+
+                const rec = sat.twoline2satrec(
+
+                    item.l1,
+
+                    item.l2
+
+                );
+
+                if (!Number.isFinite(rec.no) ||
+                    rec.no <= 0) continue;
+
+                newRecords.push({
+
+                    name: item.name || 'Unknown',
+
+                    id: item.l1.slice(2, 7).trim(),
+
+                    rec
+
+                });
+
+            } catch (error) {
+
+                console.warn(
+                    'Invalid orbital record',
+                    error
+                );
+
+            }
+
+        }
+
+        if (!newRecords.length) {
+
+            throw new Error(
+                'No valid satellite records'
+            );
+
+        }
+
+        const selectedId = selected?.id;
+
+        records = newRecords;
+
+        if (points) {
+
+            scene.remove(points);
+
+            points.geometry.dispose();
+
+            points.material.dispose();
+
+        }
+
+        const geometry =
+            new THREE.BufferGeometry();
+
+        geometry.setAttribute(
+
+            'position',
+
+            new THREE.BufferAttribute(
+
+                new Float32Array(
+                    records.length * 3
+                ),
+
+                3
+
+            )
+
+        );
+
+const material = new THREE.PointsMaterial({
+    color: 0xffffff,
+    size: 3,
+    sizeAttenuation: false,
+    transparent: true,
+    opacity: 1.0,
+    depthWrite: false
+});
+        points = new THREE.Points(
+
+            geometry,
+
+            material
+
+        );
+
+        points.frustumCulled = false;
+
+        scene.add(points);
+
+        if (selectedId) {
+
+            selected = records.find(
+
+                r => r.id === selectedId
+
+            ) || null;
+
+            if (selected) {
+
+                drawOrbit(new Date());
+
+            } else {
+
+                clearSat();
+
+            }
+
+        }
+
+        update();
+
+    } catch (error) {
+
+        $('stats').textContent =
+
+            'Orbital data unavailable: ' +
+
+            error.message;
+
+        console.error(error);
+
+    }
+
+}
+
+// ==========================================
+// 16. ANIMATION
+// ==========================================
+
+function animate() {
+
+    requestAnimationFrame(animate);
+
+    controls.update();
+
+    renderer.render(scene, camera);
+
+}
+
+animate();
+
+// ==========================================
+// 17. START REAL-TIME TRACKING
+// ==========================================
+
+await loadSatellites();
+
+setInterval(() => {
+
+    if (records.length) update();
+
+}, 1000);
+
+setInterval(() => {
+
+    drawOrbit(new Date());
+
+}, 30000);
+
+// Refresh orbital catalogue every hour
+
+setInterval(
+
+    loadSatellites,
+
+    3600000
+
+);
+
+// ==========================================
+// 18. URL SATELLITE SELECTION
+// Example: ?norad-id=57462
+// ==========================================
+
+const params = new URLSearchParams(
+    window.location.search
+);
+
+const noradId = params.get('norad-id');
+
+if (noradId) {
+
+    choose(noradId);
+
+}
+
+</script>
+
+</body>
+</html>
