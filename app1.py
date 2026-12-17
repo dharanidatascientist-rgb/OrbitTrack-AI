@@ -19,7 +19,7 @@ from sklearn.metrics import (
 )
 
 from generate import generate
-from tracking import tracking_panel
+from server import parse_tle, URL as TLE_URL
 from chatbot import chatbot_panel
 
 from self_healing import (
@@ -35,6 +35,64 @@ st.set_page_config(
     page_icon="🛰️",
     layout="wide"
 )
+
+from pathlib import Path
+import json
+import requests
+import streamlit as st
+import streamlit.components.v1 as components
+
+URL = TLE_URL.replace("FORMAT=tle", "FORMAT=TLE")
+# CelesTrak elements from December 2026 for demonstration during outages.
+DEMO = [{'name': 'HST', 'l1': '1 20580U 90037B   26350.97072324  .00004036  00000+0  11712-3 0  9991', 'l2': '2 20580  28.4730 269.5459 0002204  23.0658 337.0038 15.32644694816624'}, {'name': 'ISS (ZARYA)', 'l1': '1 25544U 98067A   26350.86939867  .00005630  00000+0  10689-3 0  9992', 'l2': '2 25544  51.6312 115.9453 0007056 136.8403 223.3140 15.49902583600075'}, {'name': 'STARLINK-30088', 'l1': '1 57462U 23107F   26349.97943067  .00000237  00000+0  18118-4 0  9990', 'l2': '2 57462  42.9975 187.7930 0000561 264.3292  95.7496 15.27574821188163'}]
+
+
+@st.cache_data(ttl=7200, show_spinner="Loading CelesTrak orbits...")
+def catalogue():
+    response = requests.get(URL, timeout=(5, 18))
+    response.raise_for_status()
+    rows = parse_tle(response.text)
+    if not rows:
+        raise ValueError("Empty orbital catalogue")
+    return rows
+
+
+def tracking_panel(height=650):
+    try:
+        rows = catalogue()
+        st.caption(f"{len(rows):,} CelesTrak records • SGP4 estimates updated every second. Reload after two hours for newer elements.")
+    except (requests.RequestException, ValueError):
+        rows = DEMO
+        st.warning("CelesTrak unavailable. Demo only • 3 archived orbits from December 2026. Positions may be inaccurate. Reload to retry.")
+    html = Path(__file__).with_name("index.html").read_text(encoding="utf-8")
+    payload = json.dumps(rows, separators=(",", ":")).replace("<", r"\u003c")
+    # Adapt the repository's Flask page for an embedded Streamlit document.
+    # The catalogue travels in the iframe so no browser request goes to localhost.
+    start = html.find("const response = await fetch(")
+    end = html.find("if (!Array.isArray(data))", start)
+    if start < 0 or end < 0:
+        st.error("Expected the original OrbitTrack index.html. Restore that file and retry.")
+        return
+    html = html[:start] + "const data = " + payload + ";\n" + html[end:]
+    html = html.replace("http://localhost:8501", "https://orbittrack-ai-dzzblkpgkhpzrm33knfpwv.streamlit.app/")
+    html = html.replace("setInterval(\n\n    loadSatellites,\n\n    3600000\n\n);", "")
+    embedded = html.replace("</style>", """@media(max-width:940px){
+ header strong, header button:last-child,#details {display:none}
+ header{justify-content:center;padding:4px;gap:4px;height:46px}
+ button,input{padding:7px 5px;font-size:12px}
+ #scene{top:46px}
+ #tools{top:99px;display:flex;white-space:nowrap;gap:4px;left:5px;transform:none;padding:3px}
+ #searchbox{top:50px;left:5px;padding:4px;width:calc(100% - 10px);z-index:2}
+ #options{top:144px;left:5px;right:auto;padding:4px;font-size:12px}
+ #stats{bottom:40px;left:5px;font-size:12px;line-height:1.3;padding:6px;max-width:95%}
+ footer{font-size:11px;text-align:center}
+}
+</style>""", 1)
+    if rows is DEMO:
+        embedded = embedded.replace("<body>", '<body><div style="position:fixed;bottom:0;z-index:5;background:#562d10;color:white;padding:5px">Archived demo • December 2026</div>')
+    components.html(embedded, height=height, scrolling=False)
+    st.download_button("Download full-screen tracker", embedded, "OrbitTrack.html", "text/html")
+
 
 st.markdown("""
 <style>
@@ -124,10 +182,6 @@ page = st.sidebar.radio(
 
 st.sidebar.divider()
 
-st.sidebar.link_button(
-    "🌍 Open 3D Satellite Tracker",
-    "http://127.0.0.1:8000/"
-)
 if page == "Live Tracking":
 
     st.title("🌍 Real-Time Satellite Tracking")
