@@ -43,27 +43,40 @@ import streamlit as st
 import streamlit.components.v1 as components
 
 URL = TLE_URL.replace("FORMAT=tle", "FORMAT=TLE")
-# CelesTrak elements from December 2026 for demonstration during outages.
-DEMO = [{'name': 'HST', 'l1': '1 20580U 90037B   26350.97072324  .00004036  00000+0  11712-3 0  9991', 'l2': '2 20580  28.4730 269.5459 0002204  23.0658 337.0038 15.32644694816624'}, {'name': 'ISS (ZARYA)', 'l1': '1 25544U 98067A   26350.86939867  .00005630  00000+0  10689-3 0  9992', 'l2': '2 25544  51.6312 115.9453 0007056 136.8403 223.3140 15.49902583600075'}, {'name': 'STARLINK-30088', 'l1': '1 57462U 23107F   26349.97943067  .00000237  00000+0  18118-4 0  9990', 'l2': '2 57462  42.9975 187.7930 0000561 264.3292  95.7496 15.27574821188163'}]
-
+# Keep the full historical snapshot separate from the current feed.
+@st.cache_data(show_spinner=False)
+def backup_catalogue():
+    return parse_tle(Path(__file__).with_name("active_satellites.txt").read_text(encoding="utf-8"))
 
 @st.cache_data(ttl=7200, show_spinner="Loading CelesTrak orbits...")
 def catalogue():
     response = requests.get(URL, timeout=(5, 18))
     response.raise_for_status()
     rows = parse_tle(response.text)
-    if not rows:
+    if len(rows) <= 3:
         raise ValueError("Empty orbital catalogue")
     return rows
 
 
 def tracking_panel(height=650):
+    archived = False
     try:
         rows = catalogue()
         st.caption(f"{len(rows):,} CelesTrak records • SGP4 estimates updated every second. Reload after two hours for newer elements.")
-    except (requests.RequestException, ValueError):
-        rows = DEMO
-        st.warning("CelesTrak unavailable. Demo only • 3 archived orbits from December 2026. Positions may be inaccurate. Reload to retry.")
+    except (requests.RequestException, ValueError) as error:
+        archived = True
+        try:
+            rows = backup_catalogue()
+        except OSError:
+            st.error("Upload active_satellites.txt beside app1.py in your GitHub repository.")
+            return
+        if not rows:
+            st.error("No valid orbital records in active_satellites.txt.")
+            return
+        reason = type(error).__name__
+        if getattr(error, "response", None) is not None:
+            reason = f"HTTP {error.response.status_code}"
+        st.warning(f"CelesTrak feed unavailable ({reason}). Showing {len(rows):,} archived records from December 2026. Positions are estimates and can be inaccurate.")
     html = Path(__file__).with_name("index.html").read_text(encoding="utf-8")
     payload = json.dumps(rows, separators=(",", ":")).replace("<", r"\u003c")
     # Adapt the repository's Flask page for an embedded Streamlit document.
@@ -88,8 +101,8 @@ def tracking_panel(height=650):
  footer{font-size:11px;text-align:center}
 }
 </style>""", 1)
-    if rows is DEMO:
-        embedded = embedded.replace("<body>", '<body><div style="position:fixed;bottom:0;z-index:5;background:#562d10;color:white;padding:5px">Archived demo • December 2026</div>')
+    if archived:
+        embedded = embedded.replace("<body>", '<body><div style="position:fixed;bottom:0;z-index:5;background:#562d10;color:white;padding:5px">Archived orbits • December 2026</div>')
     components.html(embedded, height=height, scrolling=False)
     st.download_button("Download full-screen tracker", embedded, "OrbitTrack.html", "text/html")
 
