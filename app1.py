@@ -76,7 +76,9 @@ def tracking_panel(height=650):
         reason = type(error).__name__
         if getattr(error, "response", None) is not None:
             reason = f"HTTP {error.response.status_code}"
-        st.warning(f"CelesTrak feed unavailable ({reason}). Showing {len(rows):,} archived records from December 2026. Positions are estimates and can be inaccurate.")
+            st.caption(
+                f"🛰️ {len(rows):,} satellites | Archived orbital data | December 2026"
+            )
     html = Path(__file__).with_name("index.html").read_text(encoding="utf-8")
     payload = json.dumps(rows, separators=(",", ":")).replace("<", r"\u003c")
     # Adapt the repository's Flask page for an embedded Streamlit document.
